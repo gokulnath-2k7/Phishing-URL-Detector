@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phishing URL Detector</title>
+
+  <!-- ==================== 1. CSS STYLES ==================== -->
+  <style>
+    /* Page layout */
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f2f4f8;
+      margin: 0;
+      padding: 40px 16px;
+    }
+
+    /* Main card */
+    .box {
+      max-width: 480px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Heading */
+    h1 {
+      text-align: center;
+      font-size: 22px;
+      margin-top: 0;
+      margin-bottom: 18px;
+    }
+
+    /* Input & Button */
+    input,
+    button {
+      width: 100%;
+      padding: 10px;
+      font-size: 15px;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+
+    input {
+      border: 1px solid #ccc;
+      margin-bottom: 10px;
+    }
+
+    button {
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+
+    /* Result box */
+    #result {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 8px;
+      display: none;
+      word-break: break-all;
+    }
+
+    #result p {
+      margin: 6px 0;
+    }
+
+    #result ul {
+      margin: 6px 0 0 18px;
+      padding: 0;
+    }
+
+    /* Risk level colors */
+    .low {
+      background-color: #dcfce7;
+      color: #166534;
+    }
+
+    .suspicious {
+      background-color: #fef3c7;
+      color: #92400e;
+    }
+
+    .phishing {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ==================== 2. HTML STRUCTURE ==================== -->
+  <div class="box">
+    <h1>Phishing URL Detector</h1>
+
+    <input
+      type="text"
+      id="url"
+      placeholder="Enter website URL (e.g. example.com)"
+    >
+
+    <button id="checkBtn" type="button">Check URL</button>
+
+    <div id="result">
+      <p><strong>URL:</strong> <span id="outUrl"></span></p>
+      <p><strong>Risk Score:</strong> <span id="outScore"></span></p>
+      <p><strong>Result:</strong> <span id="outStatus"></span></p>
+      <p><strong>Detection Details:</strong></p>
+      <ul id="outReasons"></ul>
+    </div>
+  </div>
+
+  <!-- ==================== 3. JAVASCRIPT LOGIC ==================== -->
+  <script>
+    function checkPhishing() {
+      // Step 1: Read and clean user input
+      let url = document.getElementById("url").value.trim();
+      const resultBox = document.getElementById("result");
+
+      if (!url) {
+        alert("Please enter a URL.");
+        return;
+      }
+
+      // Step 2: Add HTTPS if protocol is missing
+      if (!url.startsWith("http://") && !url.startsWith("https://")) {
+        url = "https://" + url;
+      }
+
+      // Step 3: Parse the URL
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(url);
+      } catch (error) {
+        alert("Invalid URL. Please check and try again.");
+        return;
+      }
+
+      const domain = parsedUrl.hostname || "";
+      const netlocMatch = url.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]*)/);
+      const netloc = netlocMatch ? netlocMatch[1] : "";
+
+      let score = 0;
+      const reasons = [];
+
+      // Step 4: Run the 7 phishing checks
+      // Check 1: HTTPS
+      if (parsedUrl.protocol === "http:") {
+        score += 1;
+        reasons.push("Website does not use HTTPS");
+      }
+
+      // Check 2: IP address in URL
+      const ipPattern = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+      if (ipPattern.test(domain)) {
+        score += 2;
+        reasons.push("URL uses an IP address instead of domain name");
+      }
+
+      // Check 3: Suspicious keywords
+      const keywords = [
+        "login", "verify", "secure", "update",
+        "banking", "password", "account", "free"
+      ];
+      keywords.forEach(function (word) {
+        if (url.toLowerCase().includes(word)) {
+          score += 1;
+          reasons.push("Suspicious keyword found: " + word);
+        }
+      });
+
+      // Check 4: URL length
+      if (url.length > 75) {
+        score += 1;
+        reasons.push("URL is unusually long");
+      }
+
+      // Check 5: @ symbol in URL
+      if (netloc.includes("@")) {
+        score += 2;
+        reasons.push("URL contains @ symbol");
+      }
+
+      // Check 6: Excessive subdomains
+      if (domain.split(".").length > 3) {
+        score += 1;
+        reasons.push("Too many subdomains");
+      }
+
+      // Check 7: Hyphen in domain
+      if (domain.includes("-")) {
+        score += 1;
+        reasons.push("Domain contains hyphen");
+      }
+
+      // Step 5: Decide final result
+      let statusText = "LOW RISK";
+      let statusClass = "low";
+
+      if (score >= 4) {
+        statusText = "POTENTIALLY PHISHING";
+        statusClass = "phishing";
+      } else if (score >= 2) {
+        statusText = "SUSPICIOUS URL";
+        statusClass = "suspicious";
+      }
+
+      // Step 6: Display output on the page
+      document.getElementById("outUrl").textContent = url;
+      document.getElementById("outScore").textContent = score;
+      document.getElementById("outStatus").textContent = statusText;
+
+      const reasonsList = document.getElementById("outReasons");
+      reasonsList.innerHTML = "";
+
+      if (reasons.length === 0) {
+        const li = document.createElement("li");
+        li.textContent = "No suspicious indicators detected";
+        reasonsList.appendChild(li);
+      } else {
+        reasons.forEach(function (reason) {
+          const li = document.createElement("li");
+          li.textContent = reason;
+          reasonsList.appendChild(li);
+        });
+      }
+
+      resultBox.className = statusClass;
+      resultBox.style.display = "block";
+    }
+
+    // Run when button is clicked or Enter is pressed
+    document.getElementById("checkBtn").addEventListener("click", checkPhishing);
+    document.getElementById("url").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        checkPhishing();
+      }
+    });
+  </script>
+</body>
+</html>
